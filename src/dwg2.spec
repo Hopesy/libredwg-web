@@ -150,15 +150,15 @@ DWG_OBJECT (SORTENTSTABLE)
 
   SUBCLASS (AcDbSortentsTable)
   FIELD_BL (num_ents, 0);
-  VALUEOUTOFBOUNDS (num_ents, 50000)
+  VALUEOUTOFBOUNDS (num_ents, 500000)
   // read these code 0 handles from the normal stream
   str_dat = hdl_dat; hdl_dat = dat;
-  HANDLE_VECTOR (sort_ents, num_ents, 0, 0);
+  HANDLE_VECTOR_MAX (sort_ents, FIELD_VALUE (num_ents), 500000, 0, 0);
   hdl_dat = str_dat;
 
   START_OBJECT_HANDLE_STREAM;
   FIELD_HANDLE (block_owner, 4, 0); // mspace or pspace
-  HANDLE_VECTOR_N (ents, FIELD_VALUE (num_ents), 4, 0);
+  HANDLE_VECTOR_MAX (ents, FIELD_VALUE (num_ents), 500000, 4, 0);
 
   DXF {
     for (vcount = 0; vcount < _obj->num_ents; vcount++)
@@ -3249,7 +3249,6 @@ DWG_OBJECT_END
 #endif
 
 #define AcDbAssocPersSubentId_fields                                  \
-  SUBCLASS (AcDbAssocPersSubentId);                                   \
   DXF {                                                               \
     AcDbAssocPersSubentId_dxf_classname                               \
   }                                                                   \
@@ -5888,6 +5887,106 @@ DWG_OBJECT (ASSOC2DCONSTRAINTGROUP)
   HANDLE_VECTOR (actions, num_actions, 4, 360);
 
   FIELD_BL (next_node_id, 90); // 9
+  VERSIONS (R_2004, R_2007) {
+    DECODER {
+      if (_obj->version != 2)
+        return DWG_ERR_NOTYETSUPPORTED;
+    }
+    if (_obj->version == 2)
+      {
+        FIELD_BL (num_nodes, 90);
+        VALUEOUTOFBOUNDS (num_nodes, 20000);
+        REPEAT (num_nodes, nodes, Dwg_CONSTRAINTGROUPNODE)
+        REPEAT_BLOCK
+            SUB_FIELD_T (nodes[rcount1], classname, 1);
+#ifdef IS_DXF
+            VALUE_H (obj->handle.value, 330);
+#endif
+            DECODER {
+              char *name = dat->from_version < R_2007
+                ? (_obj->nodes[rcount1].classname ? strdup (_obj->nodes[rcount1].classname) : NULL)
+                : bit_convert_TU ((BITCODE_TU)_obj->nodes[rcount1].classname);
+              if (!name) return DWG_ERR_VALUEOUTOFBOUNDS;
+              if (!strcmp (name, "AcPointCurveConstraint")
+                  || !strcmp (name, "AcPointCoincidenceConstraint")
+                  || !strcmp (name, "AcMidPointConstraint")
+                  || !strcmp (name, "AcCenterPointConstraint"))
+                _obj->nodes[rcount1].kind = 1;
+              else if (!strcmp (name, "AcConstrainedImplicitPoint"))
+                _obj->nodes[rcount1].kind = 2;
+              else if (!strcmp (name, "AcConstrainedBoundedLine"))
+                _obj->nodes[rcount1].kind = 3;
+              else if (!strcmp (name, "AcConstrainedCircle"))
+                _obj->nodes[rcount1].kind = 4;
+              free (name);
+              if (!_obj->nodes[rcount1].kind) return DWG_ERR_NOTYETSUPPORTED;
+            }
+            SUB_FIELD_BLd (nodes[rcount1], nodeid, 90);
+            SUB_FIELD_RC (nodes[rcount1], status, 70);
+            SUB_FIELD_BL (nodes[rcount1], num_connections, 90);
+            DECODER {
+              if (_obj->nodes[rcount1].num_connections > _obj->num_nodes)
+                return DWG_ERR_VALUEOUTOFBOUNDS;
+            }
+            FIELD_VECTOR (nodes[rcount1].connections, BL, nodes[rcount1].num_connections, 90);
+            if (_obj->nodes[rcount1].kind == 1)
+              {
+                SUB_FIELD_BL (nodes[rcount1], ownerid, 90);
+                SUB_FIELD_B (nodes[rcount1], is_implied, 290);
+                SUB_FIELD_B (nodes[rcount1], is_active, 290);
+              }
+            else if (_obj->nodes[rcount1].kind == 2
+                     || _obj->nodes[rcount1].kind == 3
+                     || _obj->nodes[rcount1].kind == 4)
+              {
+                SUB_FIELD_HANDLE (nodes[rcount1], geom_dep, 4, 330);
+                SUB_FIELD_BL (nodes[rcount1], geom_nodeid, 90);
+                if (_obj->nodes[rcount1].kind == 2)
+                  {
+                    SUB_FIELD_RC (nodes[rcount1], point_type, 280);
+                    SUB_FIELD_BLd (nodes[rcount1], point_idx, 90);
+                    SUB_FIELD_BLd (nodes[rcount1], curve_id, 90);
+                  }
+                else if (_obj->nodes[rcount1].kind == 3)
+                  {
+                    SUB_FIELD_3BD (nodes[rcount1], point, 10);
+                    SUB_FIELD_3BD (nodes[rcount1], direction, 10);
+                    SUB_FIELD_B (nodes[rcount1], is_ray, 290);
+                    SUB_FIELD_3BD (nodes[rcount1], start_pt, 10);
+                    SUB_FIELD_3BD (nodes[rcount1], end_pt, 11);
+                  }
+                else
+                  {
+                    SUB_FIELD_3BD (nodes[rcount1], center, 10);
+                    SUB_FIELD_3BD (nodes[rcount1], normal, 10);
+                    SUB_FIELD_3BD (nodes[rcount1], ref_dir, 10);
+                    SUB_FIELD_BD (nodes[rcount1], radius, 40);
+                    SUB_FIELD_BD (nodes[rcount1], start_param, 40);
+                    SUB_FIELD_BD (nodes[rcount1], end_param, 40);
+                  }
+              }
+            SET_PARENT_OBJ (nodes[rcount1]);
+#ifdef IS_DECODER
+            DECODER {
+              if (bit_position (dat) > constraint_data_end (obj)
+                  || (dat->from_version >= R_2007 && bit_position (str_dat) > constraint_data_end (obj) + obj->stringstream_size)
+                  || bit_position (hdl_dat) > obj->size * 8)
+                return DWG_ERR_VALUEOUTOFBOUNDS;
+            }
+#endif
+        END_REPEAT_BLOCK
+        END_REPEAT (nodes)
+#ifdef IS_DECODER
+        DECODER {
+          if (_obj->b1 || bit_position (dat) != constraint_data_end (obj)
+              || (obj->has_strings && bit_position (str_dat) != constraint_data_end (obj) + obj->stringstream_size)
+              || bit_position (hdl_dat) > obj->size * 8
+              || obj->size * 8 - bit_position (hdl_dat) >= 8)
+            return DWG_ERR_VALUEOUTOFBOUNDS;
+        }
+#endif
+      }
+  }
   SINCE (R_2013) {
     FIELD_BL (root_id, 90);
     FIELD_BL (num_root_connections, 90);

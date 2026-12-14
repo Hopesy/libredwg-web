@@ -78,6 +78,20 @@ GCC46_DIAG_RESTORE
 #undef DWG_OBJECT
 #undef DWG_OBJECT_END
 
+/* R2004 strings are inline; R2007 has a separate trailing string stream. */
+static size_t
+constraint_data_end (const Dwg_Object *obj)
+{
+  size_t suffix;
+  if (obj->parent->header.from_version < R_2007)
+    return obj->bitsize;
+  suffix = obj->has_strings
+               ? 17 + (obj->stringstream_size > 0x7fff ? 16 : 0)
+                     + obj->stringstream_size
+               : 1;
+  return obj->bitsize >= suffix ? obj->bitsize - suffix : 0;
+}
+
 #include "dec_macros.h"
 
 #include "dwg2.spec"

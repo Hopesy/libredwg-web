@@ -3899,7 +3899,7 @@ dwg_decode_eed_data (Bit_Chain *restrict dat, Dwg_Eed_Data *restrict data,
             LOG_ERROR ("Invalid EED string len %d, max %d", lenc,
                        (int)size - 3);
             dat->byte = end;
-            break;
+            return DWG_ERR_INVALIDEED;
           }
         /* code:1 + len:1 */
         if (eed_need_size (lenc + 2, size))
@@ -3921,7 +3921,7 @@ dwg_decode_eed_data (Bit_Chain *restrict dat, Dwg_Eed_Data *restrict data,
             LOG_ERROR ("Invalid EED string len %d, max %d", lenc,
                        (int)size - 4);
             dat->byte = end;
-            break;
+            return DWG_ERR_INVALIDEED;
 #if 0
             obj->num_eed = 0;
             if (obj->eed[idx].size)
@@ -5430,6 +5430,9 @@ check_POLYLINE_handles (Dwg_Object *obj)
  * decode object by class name, not type. if type > 500.
  * returns 0 on success
  */
+/* validated, non-executable application data */
+#include "xdtrace-app-objects.h"
+
 static int
 dwg_decode_variable_type (Dwg_Data *restrict dwg, Bit_Chain *dat,
                           Bit_Chain *hdl_dat, Dwg_Object *restrict obj)
@@ -5529,9 +5532,11 @@ dwg_add_object (Dwg_Data *restrict dwg)
     Returns -1 if the dwg->object pool was re-alloced.
     Returns some DWG_ERR_* otherwise.
  */
-int
-dwg_decode_add_object (Dwg_Data *restrict dwg, Bit_Chain *dat,
-                       Bit_Chain *hdl_dat, size_t address)
+int xdtrace_recover_objects = 0;
+
+static int
+xdtrace_decode_add_object_inner (Dwg_Data *restrict dwg, Bit_Chain *dat,
+                                 Bit_Chain *hdl_dat, size_t address)
 {
   size_t objpos, restartpos;
   Bit_Chain abs_dat = { 0 };
@@ -5937,6 +5942,9 @@ dwg_decode_add_object (Dwg_Data *restrict dwg, Bit_Chain *dat,
           if (i >= 0 && i < (int)dwg->num_classes)
             {
               klass = &dwg->dwg_class[i];
+              obj->klass = klass;
+              if (klass->dxfname)
+                obj->dxfname = klass->dxfname;
               is_entity = dwg_class_is_entity (klass);
             }
           else
@@ -5970,6 +5978,14 @@ dwg_decode_add_object (Dwg_Data *restrict dwg, Bit_Chain *dat,
               // obj->type = DWG_TYPE_UNKNOWN_OBJ;
               error |= dwg_decode_UNKNOWN_OBJ (dat, obj);
             }
+
+          /* Only structurally validated non-graphical VLO-VL records (kind == 1)
+             clear UNHANDLEDCLASS unconditionally. Ignored TCH_DBCONFIG (kind == 2)
+             falls through so strict/readback preserves UNHANDLEDCLASS and best-effort
+             quarantines it via the application branch with an explicit receipt. */
+          if (!is_entity && error == DWG_ERR_UNHANDLEDCLASS
+              && xdtrace_application_object (obj) == 1)
+            error = 0;
 
           if (error >= DWG_ERR_CRITICAL)
             *dat = abs_dat;
@@ -6022,7 +6038,63 @@ dwg_decode_add_object (Dwg_Data *restrict dwg, Bit_Chain *dat,
   /* Reset to previous addresses for return */
   *dat = abs_dat;
 
-  return realloced ? -1 : error; // re-alloced or not
+  return error ? error : (realloced ? -1 : 0); // preserve errors on realloc
+}
+
+/* Object streams are individually bounded by the object map. Only custom
+ * application records, bounded failed leaf entities, or incomplete non-graphical
+ * auxiliary objects may be quarantined in recovery mode — never structural/native
+ * entities, CRC errors, section failures or critical errors. The original status survives. */
+int
+dwg_decode_add_object (Dwg_Data *restrict dwg, Bit_Chain *dat,
+                       Bit_Chain *hdl_dat, size_t address)
+{
+  BITCODE_BL index = dwg->num_objects;
+  int error = xdtrace_decode_add_object_inner (dwg, dat, hdl_dat, address);
+  if (dwg->num_objects == index + 1)
+    {
+      Dwg_Object *o = &dwg->object[index];
+      const char *n = o->dxfname ? o->dxfname : "";
+      int opaque = o->fixedtype == DWG_TYPE_UNKNOWN_OBJ
+                   || o->fixedtype == DWG_TYPE_UNKNOWN_ENT;
+      int application = !strncmp (n, "AEC", 3) || !strncmp (n, "TCH_", 4)
+                        || !strncmp (n, "AED_", 4) || !strncmp (n, "CIVIL_", 6)
+                        || !strcmp (n, "VLO-VL")
+                        || !strcmp (n, "TDBINTERFACERECORD");
+      int leaf
+          = o->fixedtype == DWG_TYPE_HATCH || o->fixedtype == DWG_TYPE_REGION;
+      int saved_action
+          = o->supertype == DWG_SUPERTYPE_OBJECT
+            && (!strcmp (n, "BLOCKLOOKUPACTION")
+                || !strcmp (n, "BLOCKSTRETCHACTION")
+                || !strcmp (n, "BLOCKMOVEACTION")
+                || !strcmp (n, "BLOCKSCALEACTION")
+                || !strcmp (n, "BLOCKROTATEACTION")
+                || !strcmp (n, "BLOCKFLIPACTION")
+                || !strcmp (n, "BLOCKARRAYACTION")
+                || !strcmp (n, "BLOCKPOLARSTRETCHACTION"));
+      /* In release builds, unhandled DEBUGGING/CPP classes (e.g. DATATABLE,
+       * R2007 TABLECONTENT) decode as UNKNOWN_OBJ (err=4) and enter best-effort
+       * quarantine via `opaque`. Natively decoded table auxiliary objects
+       * (e.g. TABLEGEOMETRY, R2004 TABLECONTENT) only enter quarantine on
+       * VALUEOUTOFBOUNDS (err=64). Strict mode never quarantines either. */
+      int table_aux = o->supertype == DWG_SUPERTYPE_OBJECT
+                      && (o->fixedtype == DWG_TYPE_DATATABLE
+                          || o->fixedtype == DWG_TYPE_TABLEGEOMETRY
+                          || o->fixedtype == DWG_TYPE_TABLECONTENT);
+      o->xdtrace_decode_error = error > 0 ? error : 0;
+      if (xdtrace_recover_objects && error > 0 && !(error & ~68)
+          && o->handle.value && o->size
+          && ((o->type >= 500
+               && (opaque || saved_action
+                   || (application && o->supertype == DWG_SUPERTYPE_OBJECT)))
+              || (error == DWG_ERR_VALUEOUTOFBOUNDS && (leaf || table_aux))))
+        {
+          o->xdtrace_quarantined = 1;
+          return 0;
+        }
+    }
+  return error;
 }
 
 /** dwg_decode_unknown

@@ -213,7 +213,7 @@
 #define FIELD_TU16(nam, dxf)                                                  \
   {                                                                           \
     if (_obj->nam)                                                            \
-      bit_write_TU16 (str_dat, _obj->nam);                                    \
+      bit_write_TU16 (str_dat, (BITCODE_TU)_obj->nam);                        \
     LOG_TRACE_TU (#nam, (BITCODE_TU)_obj->nam, dxf);                          \
   }
 #define FIELD_T16(nam, dxf)                                                   \
@@ -562,10 +562,17 @@
             }                                                                 \
           else if (!IS_FROM_TU (dat))                                         \
             {                                                                 \
-              bit_write_TV (dat, (BITCODE_TV)_obj->nam[vcount]);              \
-              LOG_TRACE (#nam "[%d]: \"%s\" [TV %d]", (int)vcount,            \
-                         _obj->nam[vcount], dxf);                             \
-              LOG_POS                                                         \
+              if (strEQc (#type, "TU32"))                                     \
+                {                                                             \
+                  FIELD_TU32 (nam[vcount], dxf)                               \
+                }                                                             \
+              else                                                            \
+                {                                                             \
+                  bit_write_TV (dat, (BITCODE_TV)_obj->nam[vcount]);          \
+                  LOG_TRACE (#nam "[%d]: \"%s\" [TV %d]", (int)vcount,        \
+                             _obj->nam[vcount], dxf);                         \
+                  LOG_POS                                                     \
+                }                                                             \
             }                                                                 \
           else                                                                \
             {                                                                 \
@@ -754,6 +761,23 @@
         LOG_HPOS                                                              \
       }                                                                       \
   }
+
+#define HANDLE_VECTOR_MAX(nam, size, max_size, code, dxf)                     \
+  if (size > 0 && _obj->nam)                                                  \
+    {                                                                         \
+      if ((BITCODE_BL)(size) > (BITCODE_BL)(max_size))                        \
+        {                                                                     \
+          LOG_ERROR ("Invalid " #nam " %ld", (long)size);                     \
+          return DWG_ERR_VALUEOUTOFBOUNDS;                                    \
+        }                                                                     \
+      for (vcount = 0; vcount < (BITCODE_BL)size; vcount++)                   \
+        {                                                                     \
+          if (_obj->nam[vcount])                                              \
+            {                                                                 \
+              FIELD_HANDLE_N (nam[vcount], vcount, code, dxf);                \
+            }                                                                 \
+        }                                                                     \
+    }
 
 #define HANDLE_VECTOR_N(nam, size, code, dxf)                                 \
   if (size > 0 && _obj->nam)                                                  \

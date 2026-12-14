@@ -5268,6 +5268,20 @@ json_AppInfo (Bit_Chain *restrict dat, Dwg_Data *restrict dwg,
       // clang-format on
     }
 
+  if (dwg->header.version >= R_2007 || _obj->class_version >= 3)
+    {
+      BITCODE_T16 *fields[4] = { &_obj->appinfo_name, &_obj->version,
+                                 &_obj->comment, &_obj->product_info };
+      for (int i = 0; i < 4; i++)
+        {
+          if (*fields[i])
+            {
+              char *narrow = (char *)*fields[i];
+              *fields[i] = (BITCODE_T16)bit_utf8_to_TU (narrow, 0);
+              free (narrow);
+            }
+        }
+    }
   if (!_obj->unknown_bits || !_obj->size)
     {
       _obj->num_strings = 3;

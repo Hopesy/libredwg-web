@@ -118,7 +118,7 @@ const args = [
   '-s',
   'ALLOW_MEMORY_GROWTH=1',
   '-s',
-  'INITIAL_MEMORY=1GB',
+  'INITIAL_MEMORY=64MB',
   '-s',
   'MAXIMUM_MEMORY=4GB',
   '-s',

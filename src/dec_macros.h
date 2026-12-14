@@ -730,7 +730,7 @@
   }
 #define FIELD_TU16(nam, dxf)                                                  \
   {                                                                           \
-    _obj->nam = bit_read_TU16 (dat);                                          \
+    _obj->nam = (BITCODE_T16)bit_read_TU16 (dat);                             \
     LOG_TRACE_TU (#nam, FIELD_VALUE (nam), dxf);                              \
   }
 #define FIELD_TU32(nam, dxf)                                                  \
@@ -1364,7 +1364,9 @@
         {                                                                     \
           PRE (R_2007a)                                                       \
           {                                                                   \
-            _obj->name[vcount] = bit_read_TV (dat);                           \
+            _obj->name[vcount] = strEQc (#type, "TU32")                       \
+                                     ? (char *)bit_read_TU32 (dat)            \
+                                     : bit_read_TV (dat);                     \
             LOG_TRACE_TV_NAME_I (name[vcount], vcount, _obj->name[vcount],    \
                                  dxf);                                        \
             LOG_POS                                                           \
@@ -1687,6 +1689,13 @@
       }                                                                       \
   }
 
+/* A polyline vertex width stores two bit-doubles. Zero and one each need
+   two bits, so a width pair can occupy four bits despite its 16-byte struct. */
+#define REPEAT_MIN_BITS(type)                                                 \
+  (strEQc (#type, "Dwg_LWPOLYLINE_width")                                     \
+       ? 4                                                                    \
+       : (sizeof (type) > 32 ? 32 : sizeof (type)))
+
 #define REPEAT_CHKCOUNT(name, times, type)                                    \
   if (AVAIL_BITS (dat) < 0)                                                   \
     {                                                                         \
@@ -1701,8 +1710,7 @@
   LOG_INSANE ("REPEAT_CHKCOUNT %s." #name " x %lu: %lu > %" PRId64 "?\n",     \
               SAFEDXFNAME, (unsigned long)times,                              \
               (unsigned long)((times) * sizeof (type)), AVAIL_BITS (dat));    \
-  if ((int64_t)((times) * (sizeof (type) > 32 ? 32 : sizeof (type)))          \
-      > AVAIL_BITS (dat))                                                     \
+  if ((int64_t)((times) * REPEAT_MIN_BITS (type)) > AVAIL_BITS (dat))         \
     {                                                                         \
       LOG_ERROR ("Invalid %s." #name " x %lu\n", SAFEDXFNAME,                 \
                  (unsigned long)times);                                       \
@@ -1729,8 +1737,7 @@
               "?\n",                                                          \
               SAFEDXFNAME, (unsigned long)times,                              \
               (unsigned long)((times) * sizeof (type)), AVAIL_BITS (dat));    \
-  if ((int64_t)((times) * (sizeof (type) > 32 ? 32 : sizeof (type)))          \
-      > AVAIL_BITS (dat)                                                      \
+  if ((int64_t)((times) * REPEAT_MIN_BITS (type)) > AVAIL_BITS (dat)          \
       || (sizeof (times) > 4 && times > 0xc0000000 / sizeof (type)))          \
     {                                                                         \
       LOG_ERROR ("Invalid %s." #name " x %ld\n", SAFEDXFNAME, (long)times);   \
@@ -1863,7 +1870,8 @@
     if (strEQc (#token, "UNKNOWN_ENT"))                                       \
       {                                                                       \
         obj->name = (char *)#token;                                           \
-        obj->dxfname = (char *)#token;                                        \
+        if (!obj->dxfname)                                                    \
+          obj->dxfname = (char *)#token;                                      \
         obj->fixedtype = DWG_TYPE_UNKNOWN_ENT;                                \
       }                                                                       \
     if (obj->parent->opts & DWG_OPTS_IN)                                      \
@@ -1998,7 +2006,8 @@
     if (strEQc (#token, "UNKNOWN_OBJ"))                                       \
       {                                                                       \
         obj->name = (char *)#token;                                           \
-        obj->dxfname = (char *)#token;                                        \
+        if (!obj->dxfname)                                                    \
+          obj->dxfname = (char *)#token;                                      \
         obj->fixedtype = DWG_TYPE_UNKNOWN_OBJ;                                \
       }                                                                       \
     if (obj->parent->opts & DWG_OPTS_IN)                                      \

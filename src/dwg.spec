@@ -5511,7 +5511,8 @@ DWG_ENTITY (LWPOLYLINE)
   FIELD_BL (num_points, 90);
   // 1 closed, 128 plinegen
   VALUE_BS (((FIELD_VALUE (flag) & 256) ? 128 : 0) + (FIELD_VALUE (flag) & 512 ? 1 : 0), 70);
-  FIELD_BD (const_width, 43);
+  if (!FIELD_VALUE (num_widths) || !FIELD_VALUE (widths))
+    FIELD_BD (const_width, 43);
 #else
 #  ifdef IS_ENCODER
   if (dat->version < R_2010b) // vertex ids are r2010+
@@ -5522,8 +5523,10 @@ DWG_ENTITY (LWPOLYLINE)
   LOG_FLAG_LWPOLYLINE
 #endif
 
+#ifndef IS_DXF
   if (FIELD_VALUE (flag) & 4)
     FIELD_BD (const_width, 43);
+#endif
   if (FIELD_VALUE (flag) & 8)
     FIELD_BD (elevation, 38);
   if (FIELD_VALUE (flag) & 2)
@@ -5550,9 +5553,7 @@ DWG_ENTITY (LWPOLYLINE)
       {
         FIELD_2RD (points[rcount1], 10);
         if (FIELD_VALUE (num_widths) && FIELD_VALUE (widths) &&
-            rcount1 < FIELD_VALUE (num_widths) &&
-            (FIELD_VALUE (widths[rcount1].start) != 0.0 ||
-             FIELD_VALUE (widths[rcount1].end) != 0.0))
+            rcount1 < FIELD_VALUE (num_widths))
           {
             FIELD_BD (widths[rcount1].start, 40);
             FIELD_BD (widths[rcount1].end, 41);

@@ -1,7 +1,23 @@
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include "binding_common.h"
+extern "C" {
+#include "codepages.h"
+char *bit_TV_to_utf8(const char *, BITCODE_RS);
+}
 #include "bits.h"
+
+static std::string xdtrace_tv_to_utf8(const char *raw, BITCODE_RS record_cp, BITCODE_RS dwg_cp) {
+  if (!raw || !*raw) return std::string("");
+  const bool valid_rec = record_cp >= CP_US_ASCII && record_cp <= CP_ANSI_1258
+                         && record_cp != CP_UTF16;
+  const BITCODE_RS cp = valid_rec ? record_cp : dwg_cp;
+  char *utf8 = bit_TV_to_utf8(raw, cp);
+  std::string out(utf8 ? utf8 : "");
+  if (utf8 && utf8 != raw) free(utf8);
+  return out;
+}
 
 emscripten::val char_array_to_js_object(char* utf8) {
   emscripten::val str_obj = emscripten::val::object();
@@ -948,103 +964,119 @@ uintptr_t dwg_object_entity_get_reactors_wrapper(Dwg_Object_Entity_Ptr ent_ptr) 
   return reinterpret_cast<uintptr_t>(dwg_ent_get_reactors(ent, &error));
 }
 
-emscripten::val dwg_object_entity_get_xdata_wrapper(Dwg_Object_Entity_Ptr ent_ptr) {
-  Dwg_Object_Entity* ent = reinterpret_cast<Dwg_Object_Entity*>(ent_ptr);
-
+static emscripten::val xdtrace_xdata(Dwg_Data *dwg, BITCODE_BL count, Dwg_Eed *records) {
   emscripten::val result = emscripten::val::array();
-  // One decoded item per record. `size` is the byte length of a new APPID
-  // section (0 on continuation items), not the number of data items.
-  emscripten::val entries_obj = emscripten::val::undefined();
-  for (int i = 0; i < ent->num_eed; i++) {
-    Dwg_Eed *eed = &ent->eed[i];
-    if (!eed->data) continue;
-
-    if (eed->size != 0 || entries_obj.isUndefined()) {
-      entries_obj = emscripten::val::array();
-      emscripten::val eed_obj = emscripten::val::object();
-      Dwg_Object *appid = dwg_resolve_handle(ent->dwg, eed->handle.value);
-      if (appid && appid->fixedtype == DWG_TYPE_APPID) {
-        char *utf8 = bit_convert_TU((BITCODE_TU)appid->tio.object->tio.APPID->name);
-        eed_obj.set("appName", utf8 ? std::string(utf8) : std::string("ACAD"));
-        free(utf8);
-      } else {
-        eed_obj.set("appName", std::string("ACAD"));
+  if (!dwg || !records || !count) return result;
+  emscripten::val entries = emscripten::val::array();
+  // Each Dwg_Eed has ONE decoded data record. `size` is the byte length of a
+  // new APPID section; continuation records have size=0 and the same handle.
+  for (BITCODE_BL i = 0; i < count; i++) {
+    const Dwg_Eed *eed = &records[i];
+    if (eed->size || i == 0) {
+      emscripten::val app = emscripten::val::object();
+      Dwg_Object *appid = dwg_resolve_handle(dwg, eed->handle.value);
+      char *name = nullptr;
+      int isnew = 0;
+      if (appid && appid->fixedtype == DWG_TYPE_APPID
+          && appid->tio.object && appid->tio.object->tio.APPID)
+        dwg_dynapi_entity_utf8text(appid->tio.object->tio.APPID, "APPID", "name", &name, &isnew, nullptr);
+      // Preserve unresolved APPID as unknown; never silently assign it ACAD.
+      std::string app_name;
+      if (name) {
+        app_name = (!isnew && dwg->header.from_version < R_2007)
+                       ? xdtrace_tv_to_utf8(name, 0, dwg->header.codepage)
+                       : std::string(name);
       }
-      eed_obj.set("value", entries_obj);
-      result.call<void>("push", eed_obj);
+      app.set("appName", app_name);
+      if (isnew && name) free(name);
+      entries = emscripten::val::array();
+      app.set("value", entries);
+      result.call<void>("push", app);
     }
-
-    {
-      Dwg_Eed_Data *data = eed->data;
-      const int code = data->code + 1000;
-
-      emscripten::val entry_obj = emscripten::val::object();
-      entry_obj.set("code", code);
-      switch (data->code) {
-        case 0: {
-          if (!data->u.eed_0.length)
-            entry_obj.set("value", std::string(""));
-          else if (data->u.eed_0.is_tu) {
-            char *utf8 = bit_convert_TU(data->u.eed_0_r2007.string);
-            entry_obj.set("value", utf8 ? std::string(utf8) : std::string(""));
-            free(utf8);
-          } else
-            entry_obj.set("value", std::string(data->u.eed_0.string));
-          break;
+    Dwg_Eed_Data *data = eed->data;
+    if (!data) continue;
+    emscripten::val tag = emscripten::val::object();
+    tag.set("code", data->code + 1000);
+    switch (data->code) {
+      case 0:
+        if (!data->u.eed_0.length) {
+          tag.set("value", std::string(""));
+        } else if (data->u.eed_0.is_tu) {
+          char *text = bit_convert_TU(data->u.eed_0_r2007.string);
+          tag.set("value", std::string(text ? text : ""));
+          free(text);
+        } else {
+          const size_t n = strnlen(data->u.eed_0.string, data->u.eed_0.length);
+          std::string raw(data->u.eed_0.string, n);
+          tag.set("value", xdtrace_tv_to_utf8(raw.c_str(), data->u.eed_0.codepage,
+                                              dwg->header.codepage));
         }
-        case 2:
-          entry_obj.set("value", data->u.eed_2.close ? std::string("}") : std::string("{"));
-          break;
-        case 3:
-          entry_obj.set("value", data->u.eed_3.layer);
-          break;
-        case 4:
-          entry_obj.set("value", dwg_ptr_to_unsigned_char_array(data->u.eed_4.data, data->u.eed_4.length));
-          break;
-        case 5: {
-          // DXF group 1005: soft-pointer handle. Emit an uppercase hex string
-          // (same form as XRECORD handles below) so JS consumers never see a
-          // BigInt — BigInt values were dropped by libredwg-converter's XData
-          // normalizer, which cleared DSTYLE DIMLDRBLK overrides such as
-          // `(1070 . 341) (1005 . 0)` and left leaders pointing at the style's
-          // oversized custom Dot block.
-          char buf[32];
-          std::snprintf(buf, sizeof(buf), "%llX",
-                        static_cast<unsigned long long>(data->u.eed_5.entity));
-          entry_obj.set("value", std::string(buf));
-          break;
-        }
-        case 10:
-        case 11:
-        case 12:
-        case 13:
-        case 14:
-        case 15: {
-          emscripten::val point_obj = emscripten::val::object();
-          point_obj.set("x", data->u.eed_10.point.x);
-          point_obj.set("y", data->u.eed_10.point.y);
-          point_obj.set("z", data->u.eed_10.point.z);
-          entry_obj.set("value", point_obj);
-          break;
-        }
-        case 40:
-        case 41:
-        case 42:
-          entry_obj.set("value", data->u.eed_40.real);
-          break;
-        case 70:
-          entry_obj.set("value", data->u.eed_70.rs);
-          break;
-        case 71:
-          entry_obj.set("value", data->u.eed_71.rl);
-          break;
-        default:
-          entry_obj.set("value", 0);
+        break;
+      case 2:
+        tag.set("value", std::string(data->u.eed_2.close ? "}" : "{"));
+        break;
+      case 3:
+        tag.set("value", data->u.eed_3.layer);
+        break;
+      case 4:
+        tag.set("value", dwg_ptr_to_unsigned_char_array(data->u.eed_4.data, data->u.eed_4.length));
+        break;
+      case 5: {
+        char buf[32];
+        std::snprintf(buf, sizeof(buf), "%llX",
+                      static_cast<unsigned long long>(data->u.eed_5.entity));
+        tag.set("value", std::string(buf));
+        break;
       }
-      entries_obj.call<void>("push", entry_obj);
+      case 10:
+      case 11:
+      case 12:
+      case 13:
+      case 14:
+      case 15: {
+        emscripten::val p = emscripten::val::object();
+        p.set("x", data->u.eed_10.point.x);
+        p.set("y", data->u.eed_10.point.y);
+        p.set("z", data->u.eed_10.point.z);
+        tag.set("value", p);
+        break;
+      }
+      case 40:
+      case 41:
+      case 42:
+        tag.set("value", data->u.eed_40.real);
+        break;
+      case 70:
+        tag.set("value", data->u.eed_70.rs);
+        break;
+      case 71:
+        tag.set("value", data->u.eed_71.rl);
+        break;
+      default:
+        tag.set("value", emscripten::val::undefined());
     }
+    entries.call<void>("push", tag);
   }
   return result;
+}
+
+emscripten::val dwg_object_entity_get_xdata_wrapper(Dwg_Object_Entity_Ptr ent_ptr) {
+  Dwg_Object_Entity* ent = reinterpret_cast<Dwg_Object_Entity*>(ent_ptr);
+  if (!ent) return emscripten::val::array();
+  return xdtrace_xdata(ent->dwg, ent->num_eed, ent->eed);
+}
+
+// Table records have their own common-object layout; never cast them to entities.
+emscripten::val xdtrace_object_xdata(uintptr_t object_ptr) {
+  Dwg_Object *obj = reinterpret_cast<Dwg_Object*>(object_ptr);
+  if (!obj || obj->supertype != DWG_SUPERTYPE_OBJECT || !obj->tio.object)
+    return emscripten::val::array();
+  Dwg_Object_Object *record = obj->tio.object;
+  return xdtrace_xdata(record->dwg, record->num_eed, record->eed);
+}
+
+EMSCRIPTEN_BINDINGS(xdtrace_object_xdata_binding) {
+  emscripten::function("xdtrace_object_xdata", &xdtrace_object_xdata);
 }
 
 /**
@@ -1137,7 +1169,11 @@ emscripten::val dwg_object_xrecord_get_xdata_wrapper(uintptr_t xrecord_ptr) {
           entry.set("value", utf8 ? std::string(utf8) : std::string(""));
           free(utf8);
         } else if (rbuf->value.str.u.data) {
-          entry.set("value", std::string(rbuf->value.str.u.data));
+          BITCODE_RS dwg_cp = (xrecord->parent && xrecord->parent->dwg)
+                                  ? xrecord->parent->dwg->header.codepage
+                                  : 0;
+          entry.set("value", xdtrace_tv_to_utf8(rbuf->value.str.u.data,
+                                                rbuf->value.str.codepage, dwg_cp));
         } else {
           entry.set("value", std::string(""));
         }

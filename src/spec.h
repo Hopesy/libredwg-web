@@ -233,6 +233,11 @@
 // # define SUB_FIELD_ENC(o,nam,dxf1,dxf2) FIELD_ENC(o.nam, dxf1,dxf2)
 #endif
 
+#ifndef HANDLE_VECTOR_MAX
+#  define HANDLE_VECTOR_MAX(nam, size, max_size, code, dxf)                   \
+    HANDLE_VECTOR_N (nam, size, code, dxf)
+#endif
+
 #ifndef SUB_HANDLE_VECTOR
 #  define SUB_HANDLE_VECTOR(o, nam, sizefield, code, dxf)                     \
     if (_obj->o.sizefield && _obj->o.nam)                                     \

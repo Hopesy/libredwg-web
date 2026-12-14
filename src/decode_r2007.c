@@ -934,8 +934,10 @@ read_sections_map (Bit_Chain *dat, int64_t size_comp, int64_t size_uncomp,
       LOG_POS_DAT (&page);
       // debugging sanity
 #if 1
-      /* compressed */
-      if (section->data_size > 10 * dat->size
+      /* compressed (data_size is uint64_t; > 0x2f000000 also rejects wrapped negatives) */
+      if (section->data_size > 0x2f000000
+          || (uint64_t)section->data_size > 100ULL * (uint64_t)dat->size
+          || section->name_length < 0
           || section->name_length >= (int64_t)dat->size
           || section->name_length >= 48)
         {
@@ -1990,6 +1992,11 @@ read_2007_section_appinfohistory (Bit_Chain *restrict dat,
   // BITCODE_RL rcount1 = 0, rcount2 = 0;
 
   // compressed, page size: 0x580
+  if (!get_section (sections_map, SECTION_APPINFOHISTORY))
+    {
+      LOG_INFO ("%s section not found\n", "AppInfoHistory");
+      return 0;
+    }
   error = read_data_section (&sec_dat, dat, sections_map, pages_map,
                              SECTION_APPINFOHISTORY);
   if (error >= DWG_ERR_CRITICAL || !sec_dat.chain)
@@ -2033,6 +2040,11 @@ read_2007_section_revhistory (Bit_Chain *restrict dat, Dwg_Data *restrict dwg,
   BITCODE_RL rcount1 = 0, rcount2 = 0;
 
   // compressed, page size: 0x7400
+  if (!get_section (sections_map, SECTION_REVHISTORY))
+    {
+      LOG_INFO ("%s section not found\n", "RevHistory");
+      return 0;
+    }
   error = read_data_section (&sec_dat, dat, sections_map, pages_map,
                              SECTION_REVHISTORY);
   if (error >= DWG_ERR_CRITICAL || !sec_dat.chain)
@@ -2076,6 +2088,11 @@ read_2007_section_objfreespace (Bit_Chain *restrict dat,
   BITCODE_RL rcount1 = 0, rcount2 = 0;
 
   // compressed, page size: 0x7400
+  if (!get_section (sections_map, SECTION_OBJFREESPACE))
+    {
+      LOG_INFO ("%s section not found\n", "ObjFreeSpace");
+      return 0;
+    }
   error = read_data_section (&sec_dat, dat, sections_map, pages_map,
                              SECTION_OBJFREESPACE);
   if (error >= DWG_ERR_CRITICAL || !sec_dat.chain)

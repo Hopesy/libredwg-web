@@ -546,6 +546,11 @@ interface EmbindModule {
   dxf_read_file(_0: EmbindString): any;
   dwg_bmp(_0: number): any;
   dwg_get_class(_0: number, _1: number): any;
+  xdtrace_read_file(_0: EmbindString, _1: boolean): any;
+  xdtrace_app_objects(_0: number): any;
+  xdtrace_constraint_groups(_0: number): any;
+  xdtrace_opaque_objects(_0: number): any;
+  xdtrace_object_xdata(_0: number, _1: number): any;
 }
 
 export type MainModule = WasmModule & typeof RuntimeExports & EmbindModule;

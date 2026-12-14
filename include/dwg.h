@@ -6427,6 +6427,18 @@ typedef struct _dwg_CONSTRAINTGROUPNODE
   BITCODE_RC status;
   BITCODE_BL num_connections;
   BITCODE_BL *connections;
+  BITCODE_T classname;
+  unsigned int kind; /* 1: geometric constraint; 2: implicit point; 3: bounded line; 4: circle */
+  BITCODE_BL ownerid;
+  BITCODE_B is_implied, is_active;
+  BITCODE_H geom_dep;
+  BITCODE_BL geom_nodeid;
+  BITCODE_RC point_type;
+  BITCODE_BLd point_idx, curve_id;
+  BITCODE_3BD point, direction, start_pt, end_pt;
+  BITCODE_B is_ray;
+  BITCODE_3BD center, normal, ref_dir;
+  BITCODE_BD radius, start_param, end_param;
 } Dwg_CONSTRAINTGROUPNODE;
 
 #define ACGEOMCONSTRAINT_fields                 \
@@ -6509,6 +6521,8 @@ typedef struct _dwg_object_ASSOC2DCONSTRAINTGROUP
   BITCODE_BL num_actions;// 90
   BITCODE_H* actions;    // 360
   BITCODE_BL next_node_id; // 90 9, an id seed, not a node count
+  BITCODE_BL num_nodes;    // 90, decoded on R2004/R2007 v2
+  Dwg_CONSTRAINTGROUPNODE *nodes;
   /* The node bodies are not yet decoded. They follow in the unknown bits.
      Since r2013: the node registry */
   BITCODE_BL root_id;
@@ -10802,6 +10816,8 @@ typedef struct _dwg_object
   BITCODE_TF unknown_bits; // replacing the full object
   BITCODE_RL num_unknown_rest;
   BITCODE_TF unknown_rest; // just the rest
+  int xdtrace_decode_error; /* per-object status, never lost on realloc */
+  int xdtrace_quarantined;  /* explicitly excluded from plotting */
 
 } Dwg_Object;
 

@@ -3466,6 +3466,14 @@ decl_dxf_process_INSERT (ACIDBLOCKREFERENCE)
           error = dwg_dxf_ACIDBLOCKREFERENCE (dat, obj);
           return error | dxf_process_ACIDBLOCKREFERENCE (dat, obj, i);
         }
+      else if (obj->fixedtype == DWG_TYPE_ASSOC2DCONSTRAINTGROUP
+               && obj->xdtrace_decode_error)
+        {
+          LOG_ERROR ("Cannot export partially decoded ASSOC2DCONSTRAINTGROUP "
+                     FORMAT_HV " (decode error %d)",
+                     obj->handle.value, obj->xdtrace_decode_error);
+          return DWG_ERR_INVALIDDWG;
+        }
       /* > 500 */
       else if ((error
                 = dwg_dxf_variable_type (obj->parent, dat, (Dwg_Object *)obj))
