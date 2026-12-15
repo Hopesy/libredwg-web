@@ -11172,7 +11172,7 @@ static const Dwg_DYNAPI_field _dwg_AcDs_Search_fields[] = {
 static const Dwg_DYNAPI_field _dwg_AcDs_Search_Data_fields[] = {
   { "schema_namidx",	"RL", sizeof (BITCODE_RL),  OFF (struct _dwg_AcDs_Search_Data, schema_namidx),
     0,0,0, 0 },
-  { "num_sortedidx",	"RL", sizeof (BITCODE_RL),  OFF (struct _dwg_AcDs_Search_Data, num_sortedidx),
+  { "num_sortedidx",	"RLL", sizeof (BITCODE_RLL),  OFF (struct _dwg_AcDs_Search_Data, num_sortedidx),
     0,0,0, 0 },
   { "sortedidx",	"RLLd*", sizeof (BITCODE_RLLd*),  OFF (struct _dwg_AcDs_Search_Data, sortedidx),
     1,1,0, 0 },
@@ -11188,7 +11188,7 @@ static const Dwg_DYNAPI_field _dwg_AcDs_Search_Data_fields[] = {
 static const Dwg_DYNAPI_field _dwg_AcDs_Search_IdIdx_fields[] = {
   { "handle",	"RLL", sizeof (BITCODE_RLL),  OFF (struct _dwg_AcDs_Search_IdIdx, handle),
     0,0,0, 0 },
-  { "num_ididx",	"RL", sizeof (BITCODE_RL),  OFF (struct _dwg_AcDs_Search_IdIdx, num_ididx),
+  { "num_ididx",	"RLL", sizeof (BITCODE_RLL),  OFF (struct _dwg_AcDs_Search_IdIdx, num_ididx),
     0,0,0, 0 },
   { "ididx",	"RLL*", sizeof (BITCODE_RLL*),  OFF (struct _dwg_AcDs_Search_IdIdx, ididx),
     1,1,0, 0 },
@@ -11366,6 +11366,8 @@ static const Dwg_DYNAPI_field _dwg_CONSTRAINTGROUPNODE_fields[] = {
     0,0,0, 290 },
   { "is_active",	"B", sizeof (BITCODE_B),  OFF (struct _dwg_CONSTRAINTGROUPNODE, is_active),
     0,0,0, 290 },
+  { "datum_line_id",	"BL", sizeof (BITCODE_BL),  OFF (struct _dwg_CONSTRAINTGROUPNODE, datum_line_id),
+    0,0,0, 90 },
   { "geom_dep",	"H", sizeof (BITCODE_H),  OFF (struct _dwg_CONSTRAINTGROUPNODE, geom_dep),
     1,0,0, 330 },
   { "geom_nodeid",	"BL", sizeof (BITCODE_BL),  OFF (struct _dwg_CONSTRAINTGROUPNODE, geom_nodeid),

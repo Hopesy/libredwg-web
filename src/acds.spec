@@ -295,7 +295,14 @@
         REPEAT2 (search.num_search, search.search, Dwg_AcDs_Search_Data)
         REPEAT_BLOCK
           SUB_FIELD_RL (search.search[rcount2],schema_namidx, 0);
-          SUB_FIELD_RL (search.search[rcount2],num_sortedidx, 0);
+          SUB_FIELD_RLL (search.search[rcount2],num_sortedidx, 0);
+          DECODER {
+            BITCODE_RLL _n = _obj->search.search[rcount2].num_sortedidx;
+            if (dat->byte > dat->size
+                || _n > (BITCODE_RLL)((dat->size - dat->byte) / 8)
+                || _n > (BITCODE_RLL)UINT32_MAX)
+              return DWG_ERR_VALUEOUTOFBOUNDS;
+          }
           SUB_FIELD_VECTOR (search.search[rcount2],sortedidx, RLLd, num_sortedidx, 0);
           SUB_FIELD_RL (search.search[rcount2],num_ididxs, 0);
           SUB_FIELD_RL (search.search[rcount2],unknown, 0);
@@ -305,7 +312,14 @@
             REPEAT4 (search.search[rcount2].ididxs[rcount3].num_ididx, search.search[rcount2].ididxs[rcount3].ididx, Dwg_AcDs_Search_IdIdx)
             REPEAT_BLOCK
               SUB_FIELD_RLL (search.search[rcount2].ididxs[rcount3].ididx[rcount4],handle, 0);
-              SUB_FIELD_RL (search.search[rcount2].ididxs[rcount3].ididx[rcount4],num_ididx, 0);
+              SUB_FIELD_RLL (search.search[rcount2].ididxs[rcount3].ididx[rcount4],num_ididx, 0);
+              DECODER {
+                BITCODE_RLL _n = _obj->search.search[rcount2].ididxs[rcount3].ididx[rcount4].num_ididx;
+                if (dat->byte > dat->size
+                    || _n > (BITCODE_RLL)((dat->size - dat->byte) / 8)
+                    || _n > (BITCODE_RLL)UINT32_MAX)
+                  return DWG_ERR_VALUEOUTOFBOUNDS;
+              }
               SUB_FIELD_VECTOR (search.search[rcount2].ididxs[rcount3].ididx[rcount4],ididx, RLL, num_ididx, 0);
             END_REPEAT_BLOCK
             END_REPEAT (search.search[rcount2].ididxs[rcount3].ididx)

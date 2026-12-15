@@ -118,6 +118,12 @@ emscripten::val get_obj_value(const Dwg_Data *dwg, T _obj, const Dwg_DYNAPI_fiel
   } else if (strEQc(f->type, "BLd")) {
     // signed INT32 (e.g. ASSOCDEPENDENCY.order)
     result.set("data", *reinterpret_cast<BITCODE_BLd*>(&((char *)_obj)[f->offset]));
+  } else if (strEQc(f->type, "RLL") || strEQc(f->type, "BLL")) {
+    // UINT64 -> JS Number (exact up to 2^53 - 1, keeping numeric contract for counts/offsets)
+    result.set("data", static_cast<double>(*reinterpret_cast<BITCODE_RLL*>(&((char *)_obj)[f->offset])));
+  } else if (strEQc(f->type, "RLLd")) {
+    // INT64 -> JS Number
+    result.set("data", static_cast<double>(*reinterpret_cast<BITCODE_RLLd*>(&((char *)_obj)[f->offset])));
   } else if (strEQc (f->type, "RS") || strEQc (f->type, "BS")) {
     // INT16
     result.set("data", *reinterpret_cast<BITCODE_BS*>(&((char *)_obj)[f->offset]));

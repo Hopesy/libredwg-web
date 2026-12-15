@@ -1588,7 +1588,11 @@ read_R2004_section_map (Bit_Chain *restrict dat, Dwg_Data *restrict dwg)
                 section_address, dwg->fhdr.r2004_header.last_section_address);
     }
   if (dwg->header.num_sections
-      != dwg->fhdr.r2004_header.numgaps + dwg->fhdr.r2004_header.numsections)
+      != dwg->fhdr.r2004_header.numgaps + dwg->fhdr.r2004_header.numsections
+      && !(found_section_map_id == 1
+           && dwg->header.num_sections
+                  == dwg->fhdr.r2004_header.numgaps
+                         + dwg->fhdr.r2004_header.numsections + 1))
     {
       error |= DWG_ERR_VALUEOUTOFBOUNDS;
       LOG_WARN ("Invalid sections: %d != numgaps: " FORMAT_RL

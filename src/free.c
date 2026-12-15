@@ -1714,7 +1714,23 @@ dwg_free_acds (Dwg_Data *dwg)
   BITCODE_RL rcount3 = 0, rcount4, vcount;
   int error = 0;
 
+  // Free all decoded AcDs arrays regardless of 20000/2047 spec.h iteration caps.
+#undef REPEAT
+#undef REPEAT2
+#undef REPEAT3
+#undef REPEAT4
+#undef _REPEAT_NF
+#define REPEAT(times, name, type) _REPEAT_C (times, name, type, 1)
+#define REPEAT2(times, name, type) _REPEAT_C (times, name, type, 2)
+#define REPEAT3(times, name, type) _REPEAT_C (times, name, type, 3)
+#define REPEAT4(times, name, type) _REPEAT_C (times, name, type, 4)
+#define _REPEAT_NF(times, name, type, idx) _REPEAT_CNF (times, name, type, idx)
 #include "acds.spec"
+#undef REPEAT
+#undef REPEAT2
+#undef REPEAT3
+#undef REPEAT4
+#undef _REPEAT_NF
   // clang-format on
   for (BITCODE_BL i = 0; i < _obj->num_records; i++)
     FREE_IF (_obj->records[i].data);

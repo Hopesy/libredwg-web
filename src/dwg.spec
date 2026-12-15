@@ -4487,10 +4487,14 @@ DWG_OBJECT (GROUP)
   FIELD_BS (unnamed, 70);
   FIELD_BS (selectable, 71);
   FIELD_BL (num_groups, 0);
-  VALUEOUTOFBOUNDS (num_groups, 10000)
+  VALUEOUTOFBOUNDS (num_groups, 500000)
 
   START_OBJECT_HANDLE_STREAM;
+#ifdef IS_ENCODER
+  HANDLE_VECTOR_MAX (groups, FIELD_VALUE (num_groups), 500000, 5, 340);
+#else
   HANDLE_VECTOR (groups, num_groups, 5, 340);
+#endif
 
 DWG_OBJECT_END
 

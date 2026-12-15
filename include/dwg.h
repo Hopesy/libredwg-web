@@ -6428,9 +6428,10 @@ typedef struct _dwg_CONSTRAINTGROUPNODE
   BITCODE_BL num_connections;
   BITCODE_BL *connections;
   BITCODE_T classname;
-  unsigned int kind; /* 1: geometric constraint; 2: implicit point; 3: bounded line; 4: circle */
+  unsigned int kind; /* 1: geom constraint; 2: implicit point; 3: bounded line; 4: circle; 5: horiz/vert constraint; 6: datum line */
   BITCODE_BL ownerid;
   BITCODE_B is_implied, is_active;
+  BITCODE_BL datum_line_id;
   BITCODE_H geom_dep;
   BITCODE_BL geom_nodeid;
   BITCODE_RC point_type;
@@ -11114,7 +11115,7 @@ typedef struct _dwg_AcDs_SchemaData
 typedef struct _dwg_AcDs_Search_IdIdx
 {
   BITCODE_RLL handle;
-  BITCODE_RL num_ididx;
+  BITCODE_RLL num_ididx;
   BITCODE_RLL *ididx;
 } Dwg_AcDs_Search_IdIdx;
 
@@ -11128,7 +11129,7 @@ typedef struct _dwg_AcDs_Search_IdIdxs
 typedef struct _dwg_AcDs_Search_Data
 {
   BITCODE_RL schema_namidx;
-  BITCODE_RL num_sortedidx;
+  BITCODE_RLL num_sortedidx;
   BITCODE_RLLd *sortedidx;
   BITCODE_RL num_ididxs;
   BITCODE_RL unknown;

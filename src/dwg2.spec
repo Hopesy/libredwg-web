@@ -5910,7 +5910,8 @@ DWG_OBJECT (ASSOC2DCONSTRAINTGROUP)
               if (!strcmp (name, "AcPointCurveConstraint")
                   || !strcmp (name, "AcPointCoincidenceConstraint")
                   || !strcmp (name, "AcMidPointConstraint")
-                  || !strcmp (name, "AcCenterPointConstraint"))
+                  || !strcmp (name, "AcCenterPointConstraint")
+                  || !strcmp (name, "AcPerpendicularConstraint"))
                 _obj->nodes[rcount1].kind = 1;
               else if (!strcmp (name, "AcConstrainedImplicitPoint"))
                 _obj->nodes[rcount1].kind = 2;
@@ -5918,6 +5919,11 @@ DWG_OBJECT (ASSOC2DCONSTRAINTGROUP)
                 _obj->nodes[rcount1].kind = 3;
               else if (!strcmp (name, "AcConstrainedCircle"))
                 _obj->nodes[rcount1].kind = 4;
+              else if (!strcmp (name, "AcHorizontalConstraint")
+                       || !strcmp (name, "AcVerticalConstraint"))
+                _obj->nodes[rcount1].kind = 5;
+              else if (!strcmp (name, "AcConstrainedDatumLine"))
+                _obj->nodes[rcount1].kind = 6;
               free (name);
               if (!_obj->nodes[rcount1].kind) return DWG_ERR_NOTYETSUPPORTED;
             }
@@ -5929,15 +5935,20 @@ DWG_OBJECT (ASSOC2DCONSTRAINTGROUP)
                 return DWG_ERR_VALUEOUTOFBOUNDS;
             }
             FIELD_VECTOR (nodes[rcount1].connections, BL, nodes[rcount1].num_connections, 90);
-            if (_obj->nodes[rcount1].kind == 1)
+            if (_obj->nodes[rcount1].kind == 1 || _obj->nodes[rcount1].kind == 5)
               {
                 SUB_FIELD_BL (nodes[rcount1], ownerid, 90);
                 SUB_FIELD_B (nodes[rcount1], is_implied, 290);
                 SUB_FIELD_B (nodes[rcount1], is_active, 290);
+                if (_obj->nodes[rcount1].kind == 5)
+                  {
+                    SUB_FIELD_BL (nodes[rcount1], datum_line_id, 90);
+                  }
               }
             else if (_obj->nodes[rcount1].kind == 2
                      || _obj->nodes[rcount1].kind == 3
-                     || _obj->nodes[rcount1].kind == 4)
+                     || _obj->nodes[rcount1].kind == 4
+                     || _obj->nodes[rcount1].kind == 6)
               {
                 SUB_FIELD_HANDLE (nodes[rcount1], geom_dep, 4, 330);
                 SUB_FIELD_BL (nodes[rcount1], geom_nodeid, 90);
@@ -5954,6 +5965,11 @@ DWG_OBJECT (ASSOC2DCONSTRAINTGROUP)
                     SUB_FIELD_B (nodes[rcount1], is_ray, 290);
                     SUB_FIELD_3BD (nodes[rcount1], start_pt, 10);
                     SUB_FIELD_3BD (nodes[rcount1], end_pt, 11);
+                  }
+                else if (_obj->nodes[rcount1].kind == 6)
+                  {
+                    SUB_FIELD_3BD (nodes[rcount1], point, 10);
+                    SUB_FIELD_3BD (nodes[rcount1], direction, 10);
                   }
                 else
                   {

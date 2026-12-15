@@ -77,11 +77,12 @@ static val constraint_groups(uintptr_t ptr) {
             connections.call<void>("push", n.connections[k]);
         }
         node.set("connections", connections);
-        if (n.kind == 1) {
+        if (n.kind == 1 || n.kind == 5) {
           node.set("ownerId", n.ownerid);
           node.set("implied", bool(n.is_implied));
           node.set("active", bool(n.is_active));
-        } else if (n.kind == 2 || n.kind == 3 || n.kind == 4) {
+          if (n.kind == 5) node.set("datumLineId", n.datum_line_id);
+        } else if (n.kind == 2 || n.kind == 3 || n.kind == 4 || n.kind == 6) {
           node.set("dependency", ref_handle(n.geom_dep));
           node.set("geometryNodeId", n.geom_nodeid);
           if (n.kind == 2) {
@@ -94,6 +95,9 @@ static val constraint_groups(uintptr_t ptr) {
             node.set("ray", bool(n.is_ray));
             node.set("start", point(n.start_pt));
             node.set("end", point(n.end_pt));
+          } else if (n.kind == 6) {
+            node.set("point", point(n.point));
+            node.set("direction", point(n.direction));
           } else {
             node.set("center", point(n.center));
             node.set("normal", point(n.normal));
